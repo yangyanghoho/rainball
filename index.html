@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="雪球大冒险：白色小博美的 3D 动漫风横版跳跃游戏。草原、码头、云端三个关卡，挑战大鹅、胖橘船长和乌鸦王。可离线，支持手机、电脑和手柄。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="雪球大冒险">
+  <meta name="theme-color" content="#bfe6ff">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <style>
+    html { background: #bfe6ff; }
+    html[data-theme="dark"] { background: #1a1640; }
+    body { opacity: 0; }
+  </style>
+  <link rel="stylesheet" href="css/style.css">
+  <title>雪球大冒险</title>
+  <script>
+    (function () {
+      var t = "auto";
+      try { t = (JSON.parse(localStorage.getItem("xueqiu.v1") || "{}").set || {}).theme || "auto"; } catch (e) {}
+      if (t === "auto") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    })();
+    // iOS 主屏幕 + black-translucent：100vh 偏矮导致底部留白，用屏幕真实高度修正
+    (function () {
+      var isIOS = /iPhone|iPod/.test(navigator.userAgent);
+      var standalone = navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+      if (!isIOS || !standalone) return;
+      var root = document.documentElement;
+      function fit() {
+        var landscape = Math.abs(window.orientation || 0) === 90 || innerWidth > innerHeight;
+        var full = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+        root.style.setProperty("--app-h", Math.max(full, innerHeight) + "px");
+      }
+      fit();
+      addEventListener("resize", fit);
+      addEventListener("orientationchange", function () { setTimeout(fit, 300); });
+    })();
+  </script>
+  <script src="js/sync.js"></script>
+  <script src="js/docsync.js"></script>
+  <script type="importmap">{ "imports": { "three": "./js/vendor/three.module.min.js" } }</script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div class="decor" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="sb-scrim" aria-hidden="true"></div>
+  <canvas id="gl" aria-label="游戏画面"></canvas>
+
+  <section class="screen" id="loading">
+    <h1 class="logo"><span>雪球</span><span>大冒险</span></h1>
+    <p class="load-text" id="loadText">雪球正在梳毛…</p>
+  </section>
+
+  <!-- 主页 -->
+  <section class="screen home" id="home" hidden>
+    <header class="topbar">
+      <button class="icon-btn" type="button" id="syncBtn" hidden aria-label="同步状态"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg><i class="dot"></i></button>
+      <button class="icon-btn" type="button" id="installBtn" hidden aria-label="安装到桌面"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg></button>
+      <button class="icon-btn" type="button" id="themeBtn" aria-label="切换深浅色"><svg viewBox="0 0 24 24" class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg viewBox="0 0 24 24" class="moon"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+      <button class="icon-btn" type="button" id="helpBtn" aria-label="操作说明"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button>
+      <button class="icon-btn" type="button" id="setBtn" aria-label="设置"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </header>
+    <div class="home-body">
+      <div class="title-box">
+        <h1 class="logo"><span>雪球</span><span>大冒险</span></h1>
+        <p class="tag">白色小博美的横版跳跃大冒险</p>
+      </div>
+      <div class="card main-card">
+        <div class="levels" id="levelList"></div>
+        <div class="seg" id="diffSeg" role="group" aria-label="难度"></div>
+        <p class="hint" id="diffDesc"></p>
+        <button class="big-btn" type="button" id="playBtn"><b>出发！</b><small id="playSub"></small></button>
+        <p class="stats" id="statsTxt"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HUD -->
+  <section id="hud" hidden>
+    <div class="hud-tl">
+      <div class="hearts" id="hHearts"></div>
+      <div class="chips"><span class="chip bone"><i></i><b id="hBones">0</b></span><span class="chip stars" id="hStars"></span></div>
+    </div>
+    <div class="hud-top"><div class="bossbar" id="bossBar" hidden><span id="bossName"></span><div class="track"><i id="bossFill"></i></div></div></div>
+    <button class="icon-btn glass" type="button" id="pauseBtn" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <div class="banner" id="banner"><b></b><small></small></div>
+    <div id="ftxt"></div>
+  </section>
+
+  <!-- Boss 登场的动漫切入 -->
+  <div class="cutin" id="cutin" hidden><div class="cut-band"><small id="cutTitle"></small><b id="cutName"></b><em>VS</em></div><div class="speed"></div></div>
+
+  <!-- 触屏按钮 -->
+  <section id="touch" hidden>
+    <div class="tpad"><button class="tbtn dir" type="button" data-act="left" aria-label="向左"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><button class="tbtn dir" type="button" data-act="right" aria-label="向右"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
+    <div class="tact"><button class="tbtn bark" type="button" data-act="bark" aria-label="汪汪波">汪</button><button class="tbtn jump" type="button" data-act="jump" aria-label="跳跃">跳</button></div>
+  </section>
+
+  <section class="screen dim" id="pause" hidden>
+    <div class="panel">
+      <h2>暂停</h2>
+      <p class="hint" id="pauseInfo"></p>
+      <button class="big-btn" type="button" id="resumeBtn"><b>继续</b></button>
+      <div class="row">
+        <button class="btn" type="button" id="pSetBtn">设置</button>
+        <button class="btn" type="button" id="restartBtn">重新开始</button>
+        <button class="btn" type="button" id="quitBtn">回主页</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen dim" id="result" hidden>
+    <div class="panel">
+      <div class="rank" id="rRank"></div>
+      <h2 id="rTitle"></h2>
+      <p class="hint" id="rSub"></p>
+      <div class="r-stats" id="rStats"></div>
+      <p class="unlock" id="rUnlock"></p>
+      <button class="big-btn" type="button" id="nextBtn"><b>下一关</b></button>
+      <div class="row"><button class="btn" type="button" id="againBtn">再玩一次</button><button class="btn" type="button" id="rHomeBtn">回主页</button></div>
+    </div>
+  </section>
+
+  <section class="screen dim top" id="settings" hidden>
+    <div class="panel wide">
+      <div class="panel-head"><h2>设置</h2><button class="btn sm" type="button" id="setClose">完成</button></div>
+      <div id="setList"></div>
+    </div>
+  </section>
+
+  <section class="screen dim top" id="help" hidden>
+    <div class="panel wide">
+      <div class="panel-head"><h2>怎么玩</h2><button class="btn sm" type="button" id="helpClose">知道了</button></div>
+      <div class="help">
+        <h3>目标</h3>
+        <p>一路往右跑，跳过坑和尖刺，收集骨头和每关藏着的 3 颗<b>星星</b>，最后打败 Boss，拿到终点的金骨头就过关。
+          通过一关会解锁下一关。插着旗子的地方是<b>存档点</b>。</p>
+        <h3>雪球会什么</h3>
+        <p><b>跳</b>：按得越久跳得越高，空中还能再跳一次（二段跳）。<b>踩</b>：从上面落到小怪头上就能踩扁它，按住跳会弹得更高。
+          <b>汪汪波</b>：朝前方喊一声，能打倒任何小怪（包括带刺的）、打碎砖块，也能打 Boss。头顶砖块和「?」箱也能顶开。</p>
+        <h3>电脑</h3>
+        <p><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> 移动　<kbd>空格</kbd> / <kbd>W</kbd> / <kbd>K</kbd> 跳　<kbd>J</kbd> / <kbd>X</kbd> 汪汪波　<kbd>S</kbd> 从单向平台跳下　<kbd>Esc</kbd> 暂停</p>
+        <h3>手机</h3>
+        <p>左下角 ← → 移动（手指在两个键之间滑动可以直接换方向），右下角「跳」和「汪」。横屏玩视野更大。</p>
+        <h3>手柄</h3>
+        <p>左摇杆 / 十字键移动，A 跳，X 汪汪波，菜单键暂停。</p>
+        <h3>打 Boss 的诀窍</h3>
+        <p>踩 Boss 的头伤害最高；Boss 撞墙、趴下或者卡住的时候头上会冒星星，这时候伤害翻倍。
+          地上的白色冲击波要跳过去，红色圈是马上有东西砸下来的位置。觉得难就换「入门」难度，掉坑不会失败。</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript><p style="padding:2rem;text-align:center">需要启用 JavaScript 才能运行。</p></noscript>
+</body>
+</html>

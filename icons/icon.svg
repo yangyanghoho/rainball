@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ac8ff"/><stop offset="1" stop-color="#ffc2e6"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <ellipse cx="256" cy="452" rx="210" ry="60" fill="#7ad85a" stroke="#2a2140" stroke-width="10"/>
+  <g stroke="#2a2140" stroke-width="12" stroke-linejoin="round">
+    <!-- 耳朵 -->
+    <path d="M150 190 L176 92 L238 160 Z" fill="#ffffff"/>
+    <path d="M362 190 L336 92 L274 160 Z" fill="#ffffff"/>
+    <!-- 蓬蓬的头 -->
+    <path d="M256 128c64 0 96 22 116 44 30 4 46 30 40 60 16 22 14 54-6 74 0 36-30 62-66 62-24 18-56 24-84 24s-60-6-84-24c-36 0-66-26-66-62-20-20-22-52-6-74-6-30 10-56 40-60 20-22 52-44 116-44z" fill="#ffffff"/>
+  </g>
+  <path d="M168 170 L180 118 L214 158 Z" fill="#ffb6c8"/>
+  <path d="M344 170 L332 118 L298 158 Z" fill="#ffb6c8"/>
+  <!-- 动漫大眼睛 -->
+  <ellipse cx="200" cy="276" rx="34" ry="44" fill="#2a1838"/>
+  <ellipse cx="312" cy="276" rx="34" ry="44" fill="#2a1838"/>
+  <ellipse cx="200" cy="292" rx="22" ry="26" fill="#7a4a2a"/>
+  <ellipse cx="312" cy="292" rx="22" ry="26" fill="#7a4a2a"/>
+  <circle cx="190" cy="258" r="13" fill="#fff"/><circle cx="302" cy="258" r="13" fill="#fff"/>
+  <circle cx="212" cy="300" r="6" fill="#fff"/><circle cx="324" cy="300" r="6" fill="#fff"/>
+  <ellipse cx="150" cy="330" rx="24" ry="12" fill="#ff8fb0" opacity=".8"/>
+  <ellipse cx="362" cy="330" rx="24" ry="12" fill="#ff8fb0" opacity=".8"/>
+  <!-- 鼻子嘴 -->
+  <ellipse cx="256" cy="328" rx="18" ry="13" fill="#2a1838"/>
+  <path d="M256 340 v10 M256 350 q-16 14 -30 2 M256 350 q16 14 30 2" stroke="#2a1838" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <!-- 红围巾 -->
+  <path d="M170 392 q86 40 172 0 l6 26 q-92 44 -184 0 z" fill="#ff5a6e" stroke="#2a2140" stroke-width="10" stroke-linejoin="round"/>
+  <!-- 星星 -->
+  <path d="M420 84 l14 30 32 4 -24 22 6 32 -28 -16 -28 16 6 -32 -24 -22 32 -4z" fill="#ffd23a" stroke="#2a2140" stroke-width="9" stroke-linejoin="round"/>
+</svg>
