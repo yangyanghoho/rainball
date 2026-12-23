@@ -44,8 +44,3 @@ A dog jumping game by AI
     用户名、密码，点「连接并同步」。每台设备填一次；iPhone 主屏幕应用和 Safari 的存储是分开的，要再填一次。
     同步内容：各关通关的最高难度、最高分（取最大）、星星（并集）、累计数据（按设备相加）、难度设置。
     画质、音量、主题、按钮大小跟着设备走。远端文件是 <文件夹>/xueqiu.json。
-  · 服务器要求：HTTPS + Basic 认证，不能放在 Authelia 之类的登录网关后面；CORS 只放行部署游戏的来源，
-    浏览器预检（OPTIONS）在认证之前返回 204，允许 Authorization、Content-Type、If-Match、If-None-Match，暴露 ETag；
-    nginx 需要 create_full_put_path on。
-  · 安全提示：密码保存在浏览器 localStorage 里，同一个源（协议 + 域名 + 端口）下的其他网页脚本都能读到。
-    建议给同步单独建账号、只给 xueqiu 文件夹权限。服务器上的同步文件是明文 JSON，账号不会写进导出的备份。
