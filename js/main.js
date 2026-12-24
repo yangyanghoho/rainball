@@ -8,7 +8,7 @@ import { makeDog, animDog, makeBone, toon, addOutline, G } from "./models.js";
 import { input, setEnabled, consume, bindTouch, onMode } from "./input.js";
 import * as Audio from "./audio.js";
 
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -25,11 +25,15 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, alpha: true, powerPreference: "high-performance" }); }
 catch (e) { $("#loadText").textContent = "这台设备不支持 WebGL，没法运行 3D 游戏"; throw e; }
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr));
-renderer.setSize(innerWidth, innerHeight, false);
+// 画面尺寸：以画布实际显示的大小为准（iPhone 主屏幕应用里 innerHeight 不准，转屏后还会延迟更新）
+const view = { w: innerWidth, h: innerHeight };
+function measure() { const r = canvas.getBoundingClientRect(); view.w = Math.max(1, Math.round(r.width) || innerWidth); view.h = Math.max(1, Math.round(r.height) || innerHeight); }
+measure();
+renderer.setSize(view.w, view.h, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.5, 400);
+const camera = new THREE.PerspectiveCamera(38, view.w / view.h, 0.5, 400);
 const hemi = new THREE.HemisphereLight(0xffffff, 0xb8a8d8, 1.3);
 const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
 sun.position.set(-6, 14, 10);
@@ -68,9 +72,9 @@ const menu = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(30, 1,
   for (let i = 0; i < 3; i++) { const b = makeBone(0.6); b.position.set(1.2 + i * 0.3, 1.3 + i * 0.35, -0.5 + i * 0.4); m.add(b); menu.bones.push(b); }
 }
 function layoutMenuCam() {
-  const w = innerWidth, h = innerHeight, c = menu.cam;
+  const w = view.w, h = view.h, c = menu.cam;
   c.aspect = w / h;
-  if (w > h * 1.05) { c.position.set(0, 2.2, 7.6); c.setViewOffset(w, h, w * 0.2, -h * 0.05, w, h); }
+  if (w > h * 1.05) { const k = Math.min(1.45, Math.max(1, 1 + (c.aspect - 1.6) * 0.7)); c.position.set(0, 2.2 * k, 7.6 * k); c.setViewOffset(w, h, w * 0.2, -h * 0.05, w, h); }
   else { const k = Math.min(2.6, 1.35 / c.aspect); c.position.set(0, 2.4 * k, 7.6 * k); c.setViewOffset(w, h, 0, h * 0.2, w, h); }
   c.lookAt(0, 0.8, 0);
   c.updateProjectionMatrix();
@@ -272,7 +276,7 @@ function renderSettings() {
       $$(`#setList [data-k="${k}"]`).forEach((b) => b.setAttribute("aria-pressed", b === el));
       if (k === "theme") applyTheme();
       if (k === "btn") syncTouchUI();
-      if (k === "quality") { const q = qualityOf(S.quality); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.pr)); resize(); }
+      if (k === "quality") resize(true);
     });
   });
   const drawPersist = (on) => {
@@ -360,12 +364,22 @@ $("#setClose").addEventListener("click", () => show("settings", false));
 let installEvt = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("#installBtn").hidden = false; });
 $("#installBtn").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; $("#installBtn").hidden = true; });
-function resize() {
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+let lastSize = "";
+function resize(force) {
+  measure();
+  const key = view.w + "x" + view.h + "@" + devicePixelRatio;
+  if (!force && key === lastSize) return;
+  lastSize = key;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, qualityOf(S.quality).pr));
+  renderer.setSize(view.w, view.h, false);
+  camera.aspect = view.w / view.h; camera.updateProjectionMatrix();
   layoutMenuCam();
 }
-addEventListener("resize", resize);
+// 转屏时 iOS 的尺寸会分几次才更新到位：立刻量一次，之后再补量几次；画布尺寸一变也重新量
+addEventListener("resize", () => resize());
+addEventListener("orientationchange", () => [0, 120, 300, 600, 1000].forEach((ms) => setTimeout(() => resize(), ms)));
+window.visualViewport?.addEventListener("resize", () => resize());
+if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(canvas);
 document.addEventListener("visibilitychange", () => { if (document.hidden) { pauseGame(); Audio.suspend(true); } else if (state !== "paused") Audio.suspend(false); });
 addEventListener("pointerdown", () => Audio.unlock(), { passive: true });
 addEventListener("keydown", () => Audio.unlock(), { passive: true });

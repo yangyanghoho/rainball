@@ -50,12 +50,14 @@ export function createFx(scene, { max = 500, textEl }) {
       r.m.scale.set(s, s, s * 0.4); r.m.material.opacity = 0.95 * (1 - q);
       if (q >= 1) { scene.remove(r.m); r.m.material.dispose(); rings.splice(i, 1); }
     }
+    // 飘字层和画布一样大（iPhone 主屏幕应用里不能用 innerHeight）
+    const vw = (textEl && textEl.clientWidth) || innerWidth, vh = (textEl && textEl.clientHeight) || innerHeight;
     for (const n of texts) {
       if (n.life <= 0) continue;
       n.life -= dt; n.y += dt * 1.4;
       if (n.life <= 0) { n.el.style.display = "none"; continue; }
       v3.set(n.x, n.y, 0).project(camera);
-      const sx = (v3.x * 0.5 + 0.5) * innerWidth, sy = (-v3.y * 0.5 + 0.5) * innerHeight;
+      const sx = (v3.x * 0.5 + 0.5) * vw, sy = (-v3.y * 0.5 + 0.5) * vh;
       const age = n.max - n.life, pop = age < 0.12 ? 0.6 + (age / 0.12) * 0.7 : 1.3 - Math.min(0.3, (age - 0.12) * 1.5);
       n.el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -50%) rotate(${n.rot}deg) scale(${pop})`;
       n.el.style.opacity = Math.min(1, n.life * 4);

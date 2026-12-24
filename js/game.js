@@ -606,7 +606,7 @@ export function createGame({ scene, camera, fx, ui, set }) {
 
   /* ============ 镜头 ============ */
   function updateCamera(dt, snap) {
-    const p = S.p, aspect = innerWidth / innerHeight;
+    const p = S.p, aspect = camera.aspect;
     let tx, ty, dist = aspect < 0.8 ? 20 : aspect < 1.2 ? 17 : 15;
     if (S.arenaOn || (S.boss && !S.bossDone && S.intro > 0)) { const a = lv.arena; tx = (a.x0 + a.x1 + 1) / 2; ty = a.y + 4.2; dist = Math.max(dist, aspect < 1 ? 30 : 19); }
     else { tx = p.x + p.face * 1.6; ty = Math.max(p.y, 3.2) + 1.2; }
