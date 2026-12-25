@@ -1,14 +1,14 @@
 // 入口：渲染器、天空、主页、HUD、设置、同步、主循环
 import * as THREE from "three";
 import { store, save, addStat, Sync, exportData, importData, resetAll } from "./store.js";
-import { DIFFS, DIFF_ORDER, RANK, LEVELS, levelById } from "./data.js";
+import { DIFFS, DIFF_ORDER, RANK, LEVELS, BOSSES, levelById } from "./data.js";
 import { createGame } from "./game.js";
 import { createFx } from "./fx.js";
 import { makeDog, animDog, makeBone, toon, addOutline, G } from "./models.js";
 import { input, setEnabled, consume, bindTouch, onMode } from "./input.js";
 import * as Audio from "./audio.js";
 
-const VERSION = "1.0.2";
+const VERSION = "1.1.0";
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -89,6 +89,7 @@ function applyTheme() {
   const c = night ? L.dark : L.sky;
   skyU.top.value.set(c[0]); skyU.mid.value.set(c[1]); skyU.hor.value.set(c[2]); skyU.night.value = night ? 1 : 0;
   scene.fog.color.set(night ? L.fogN : L.fog);
+  scene.fog.near = L.fogNear || 60; scene.fog.far = L.fogFar || 160;
   hemi.color.set(night ? 0xa8b0ff : 0xffffff); hemi.groundColor.set(night ? 0x3a2a5a : 0xb8a8d8); hemi.intensity = night ? 0.85 : 1.3;
   sun.color.set(night ? 0xb8c0ff : 0xfff4e0); sun.intensity = night ? 1.1 : 2.2;
   $('meta[name="theme-color"]').setAttribute("content", night ? "#1a1640" : "#bfe6ff");
@@ -219,7 +220,7 @@ function refreshHome() {
   $("#levelList").innerHTML = LEVELS.map((L, i) => {
     const ok = unlocked(i), c = store.cleared[L.id] || 0, got = [1, 2, 3].filter((n) => store.stars.includes(`${L.id}-${n}`)).length;
     return `<button type="button" class="lv lv-${L.id}${ok ? "" : " locked"}" data-id="${L.id}" aria-pressed="${S.level === L.id}">
-      <i class="art"></i><b>${i + 1}. ${esc(L.name)}</b><small>${esc(L.tag)} · Boss：${esc({ goose: "大鹅", cat: "胖橘船长", crow: "乌鸦王" }[L.boss])}</small>
+      <i class="art"></i><b>${i + 1}. ${esc(L.name)}</b><small>${esc(L.tag)} · Boss：${esc(BOSSES[L.boss].name)}</small>
       <em>${ok ? `${[1, 2, 3].map((n) => (n <= got ? "★" : "☆")).join("")}${c ? ` · 已通关（${DIFFS[DIFF_ORDER[c - 1]].name}）` : ""}${store.best[L.id] ? ` · 最高 ${store.best[L.id]}` : ""}` : `通关「${esc(LEVELS[i - 1].name)}」解锁`}</em></button>`;
   }).join("");
   $$("#levelList .lv").forEach((b) => b.addEventListener("click", () => {
@@ -231,7 +232,7 @@ function refreshHome() {
   $("#diffDesc").textContent = (DIFFS[S.diff] || DIFFS.easy).desc;
   $("#playSub").textContent = `${levelById(S.level).name} · ${(DIFFS[S.diff] || DIFFS.easy).name}`;
   const st = store.stats, n = (k) => st[k] || 0;
-  $("#statsTxt").textContent = `星星 ${store.stars.length} / 9 · 通关 ${n("clears")} 次 · 累计骨头 ${n("bones")}`;
+  $("#statsTxt").textContent = `星星 ${store.stars.length} / ${LEVELS.length * 3} · 通关 ${n("clears")} 次 · 累计骨头 ${n("bones")}`;
 }
 $("#playBtn").addEventListener("click", () => startRun());
 $("#againBtn").addEventListener("click", () => startRun(S.level));

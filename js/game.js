@@ -10,7 +10,10 @@ import * as Audio from "./audio.js";
 const RUN = 6.6, ACC_G = 70, ACC_A = 40, GRAV = 36, JUMP_V = 13.2, JUMP2_V = 13.8, MAXFALL = 19, COYOTE = 0.1, BUFFER = 0.13;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rnd = (a, b) => a + Math.random() * (b - a);
-const C_STAR = [0xffd23a, 0xffffff, 0xff9ac8], C_DUST = [0xffffff, 0xf4eeff];
+const C_STAR = [0xffd23a, 0xffffff, 0xff9ac8], C_DUST = [0xffffff, 0xf4eeff], C_BUB = [0xe8fbff, 0xbff0ff];
+// 每关的物理参数（海底关卡重力小、可以连续划水）；在 start() 里按关卡设置
+let PH = { g: GRAV, jv: JUMP_V, j2v: JUMP2_V, jumps: 2, fall: MAXFALL, run: RUN, bk: 1, water: false };
+const CRY = { goose: "honk", cat: "meow", crow: "caw", shrimp: "snap" };
 
 export function createGame({ scene, camera, fx, ui, set }) {
   let S = null, lv = null;
@@ -58,6 +61,9 @@ export function createGame({ scene, camera, fx, ui, set }) {
   function start({ levelId, diff, onEnd, onStar }) {
     stop();
     const L = levelById(levelId);
+    const ph = L.phys;
+    PH = ph ? { g: GRAV * ph.g, jv: JUMP_V * ph.jump, j2v: JUMP_V * ph.jump, jumps: ph.jumps, fall: MAXFALL * ph.fall, run: RUN * ph.run, bk: Math.sqrt(ph.g), water: true }
+      : { g: GRAV, jv: JUMP_V, j2v: JUMP2_V, jumps: 2, fall: MAXFALL, run: RUN, bk: 1, water: false };
     lv = buildLevel(L);
     scene.add(lv.group);
     const dog = makeDog();
@@ -98,7 +104,7 @@ export function createGame({ scene, camera, fx, ui, set }) {
     const def = ENEMIES[type], model = makeEnemy(type);
     scene.add(model);
     const e = { type, def, x, y: def.ai === "leap" ? -2 : y, y0: y, x0: x, vx: 0, vy: 0, w: def.w, h: def.h, dir: -1, t: rnd(0, 3), ph: rnd(0, 6), model, alive: true, ground: false, timer: rnd(0.5, 1.5), wind: 0, blob: null };
-    if (def.ai !== "fly" && def.ai !== "leap") { e.blob = makeBlob(); scene.add(e.blob); model.add(e.blob); e.blob.position.y = 0.02; }
+    if (def.ai !== "fly" && def.ai !== "leap" && def.ai !== "float") { e.blob = makeBlob(); scene.add(e.blob); model.add(e.blob); e.blob.position.y = 0.02; }
     S.enemies.push(e);
     return e;
   }
@@ -125,7 +131,7 @@ export function createGame({ scene, camera, fx, ui, set }) {
     const ai = e.def.ai, spd = e.def.spd * d.espd;
     if (ai === "walk" || ai === "spike") {
       e.vx = e.dir * spd;
-      e.vy = Math.max(-MAXFALL, e.vy - GRAV * dt);
+      e.vy = Math.max(-PH.fall, e.vy - PH.g * dt);
       if (moveX(e, dt)) e.dir *= -1;
       const r = moveY(e, dt); e.ground = r.ground;
       if (e.ground) { const fx2 = Math.floor(e.x + e.dir * (e.w / 2 + 0.05)); const below = tile(fx2, Math.floor(e.y) - 1); if (!(solid(fx2, Math.floor(e.y) - 1) || below === T.ONEWAY) || tile(fx2, Math.floor(e.y)) === T.SPIKE) e.dir *= -1; }
@@ -133,13 +139,15 @@ export function createGame({ scene, camera, fx, ui, set }) {
       e.x += e.dir * spd * dt;
       if (Math.abs(e.x - e.x0) > 3) e.dir = e.x > e.x0 ? -1 : 1;
       e.y = e.y0 + Math.sin(e.t * 2.2 + e.ph) * 1.1;
+    } else if (ai === "float") {
+      e.vx = 0; e.y = e.y0 + Math.sin(e.t * 1.3 + e.ph) * 1.5;
     } else if (ai === "hop") {
-      e.vy = Math.max(-MAXFALL, e.vy - GRAV * dt);
+      e.vy = Math.max(-PH.fall, e.vy - PH.g * dt);
       moveX(e, dt);
       const r = moveY(e, dt);
       if (r.ground) {
         e.vx = 0; e.ground = true; e.timer -= dt; e.wind = e.timer < 0.3 ? 1 : 0;
-        if (e.timer <= 0 && Math.abs(p.x - e.x) < 10) { e.dir = p.x < e.x ? -1 : 1; e.vy = 10.5; e.vx = e.dir * spd; e.timer = 1.4 / d.espd; e.ground = false; }
+        if (e.timer <= 0 && Math.abs(p.x - e.x) < 10) { e.dir = p.x < e.x ? -1 : 1; e.vy = 10.5 * PH.bk; e.vx = e.dir * spd; e.timer = 1.4 / d.espd; e.ground = false; }
       } else { e.ground = false; e.wind = 0; }
     } else if (ai === "leap") {
       if (e.y <= -2 && e.vy <= 0) {
@@ -157,8 +165,8 @@ export function createGame({ scene, camera, fx, ui, set }) {
     if (e.blob) { const gy = groundBelow(e.x, e.y); e.blob.visible = gy != null; if (gy != null) e.blob.position.y = gy - e.y + 0.02; e.blob.scale.setScalar(e.w * 1.2); }
     // 和雪球的接触
     if (!p.dead && e.alive && overlap(e, p)) {
-      const stompable = ai !== "spike";
-      if (stompable && p.vy < 0 && p.prevY >= e.y + e.h * 0.45) { killEnemy(e, "stomp"); bounce(input.jump ? 15 : 11); hitstop = 0.05; }
+      const stompable = ai !== "spike" && !e.def.spiky;
+      if (stompable && p.vy < 0 && p.prevY >= e.y + e.h * 0.45) { killEnemy(e, "stomp"); bounce((input.jump ? 15 : 11) * PH.bk); hitstop = 0.05; }
       else hurt(e.x);
     }
   }
@@ -271,7 +279,7 @@ export function createGame({ scene, camera, fx, ui, set }) {
     const ix = intro ? 0 : input.x;
     if (Math.abs(ix) > 0.1) p.face = ix > 0 ? 1 : -1;
     // 水平移动（受伤击退时减弱操控）
-    const acc = p.ground ? ACC_G : ACC_A, target = ix * RUN + p.wind;
+    const acc = p.ground ? ACC_G : ACC_A, target = ix * PH.run + p.wind;
     const k = p.hurtT > 0 ? 0.2 : 1;
     if (Math.abs(target - p.vx) < acc * dt) p.vx = target; else p.vx += Math.sign(target - p.vx) * acc * dt * k;
     // 跳跃：土狼时间 + 预输入 + 松键截断 + 二段跳
@@ -279,13 +287,17 @@ export function createGame({ scene, camera, fx, ui, set }) {
     if (!intro && consume("jump")) p.buffer = BUFFER; else p.buffer -= dt;
     p.drop = input.down;
     if (p.buffer > 0) {
-      if (p.coyote > 0) { p.vy = JUMP_V; p.coyote = 0; p.buffer = 0; p.jumps = 1; p.ground = false; p.cut = false; p.jumpT = 0; p.ride = null; Audio.play("jump"); fx.burst(p.x, p.y, C_DUST, 6, 2, 0.14, 0.3, 2); p.squash = -0.6; }
-      else if (p.jumps < 2) { p.vy = JUMP2_V; p.buffer = 0; p.jumps = 2; p.flip = 1; p.cut = true; Audio.play("jump2"); fx.ring(p.x, p.y + 0.1, 0xb8e8ff, 0.2, 1.0, 0.25, Math.PI / 2); } // 二段跳总是跳满，不受松键截断
+      if (p.coyote > 0) { p.vy = PH.jv; p.coyote = 0; p.buffer = 0; p.jumps = 1; p.ground = false; p.cut = false; p.jumpT = 0; p.ride = null; Audio.play("jump"); fx.burst(p.x, p.y, C_DUST, 6, 2, 0.14, 0.3, 2); p.squash = -0.6; }
+      else if (p.jumps < PH.jumps) {
+        // 陆地：二段跳（带翻转，总是跳满）；水下：每按一下划一次水，最多 PH.jumps 下
+        p.vy = PH.water ? Math.max(p.vy, PH.j2v) : PH.j2v; p.buffer = 0; p.jumps++; p.flip = PH.water ? 0 : 1; p.cut = true; Audio.play(PH.water ? "bubble" : "jump2");
+        if (PH.water) fx.burst(p.x, p.y + 0.3, C_BUB, 6, 1.5, 0.12, 0.8, -3); else fx.ring(p.x, p.y + 0.1, 0xb8e8ff, 0.2, 1.0, 0.25, Math.PI / 2);
+      }
     }
     // 松开跳键：至少先升高 0.12 秒再截断，并且截得温和一些（手机上轻点也能跳到一定高度）
     p.jumpT = (p.jumpT || 0) + dt;
     if (!input.jump && p.vy > 4 && !p.cut && p.jumps > 0 && p.jumpT > 0.12) { p.vy *= 0.7; p.cut = true; }
-    p.vy = Math.max(-MAXFALL, p.vy - GRAV * dt);
+    p.vy = Math.max(-PH.fall, p.vy - PH.g * dt);
     // 汪汪波
     if (!intro && consume("bark") && p.barkCd <= 0) bark();
     // 骑在移动平台上
@@ -311,7 +323,7 @@ export function createGame({ scene, camera, fx, ui, set }) {
     if (p.ground && !p.ride && solid(Math.floor(p.x - 0.3), Math.floor(p.y) - 1) && solid(Math.floor(p.x + 0.3), Math.floor(p.y) - 1) && tile(Math.floor(p.x), Math.floor(p.y)) !== T.SPIKE) p.safe = { x: p.x, y: p.y };
     // 弹簧
     for (const s of lv.springs) if (p.vy <= 0 && Math.abs(p.x - s.x) < 0.55 && p.y <= s.y + 0.7 && p.y >= s.y - 0.05) {
-      p.y = s.y + 0.6; bounce(20); p.flip = 0; s.t = 0.3; Audio.play("spring"); fx.burst(s.x, s.y + 0.6, C_STAR, 8, 4, 0.14, 0.4);
+      p.y = s.y + 0.6; bounce(20 * PH.bk); p.flip = 0; s.t = 0.3; Audio.play("spring"); fx.burst(s.x, s.y + 0.6, C_STAR, 8, 4, 0.14, 0.4);
     }
     // 尖刺
     const si0 = Math.floor(p.x - p.w / 2 + 0.1), si1 = Math.floor(p.x + p.w / 2 - 0.1);
@@ -329,7 +341,7 @@ export function createGame({ scene, camera, fx, ui, set }) {
     p.model.rotation.y += (want - p.model.rotation.y) * Math.min(1, dt * 16);
     p.model.visible = !(p.inv > 0 && Math.floor(p.inv * 14) % 2 === 0) || p.inv > 50;
     if (p.hurtT > 0) flash(p.model, Math.floor(p.hurtT * 20) % 2 === 0); else flash(p.model, false);
-    animDog(p.model, { t: S.t, run: p.ground ? Math.min(1, Math.abs(p.vx) / RUN) : 0, air: clamp(p.vy / 12, -1, 1), ground: p.ground, flip: p.flip > 0 ? 1 - p.flip : 0, bark: p.barkT > 0 ? p.barkT / 0.2 : 0, squash: p.squash > 0 ? p.squash : 0 });
+    animDog(p.model, { t: S.t, run: p.ground ? Math.min(1, Math.abs(p.vx) / PH.run) : 0, air: clamp(p.vy / 12, -1, 1), ground: p.ground, flip: p.flip > 0 ? 1 - p.flip : 0, bark: p.barkT > 0 ? p.barkT / 0.2 : 0, squash: p.squash > 0 ? p.squash : 0 });
     const gy = groundBelow(p.x, p.y);
     p.blob.visible = gy != null && p.y - gy < 8;
     if (gy != null) { p.blob.position.set(p.x, gy + 0.03, 0); p.blob.scale.setScalar(Math.max(0.3, 0.9 - (p.y - gy) * 0.08)); }
@@ -359,6 +371,8 @@ export function createGame({ scene, camera, fx, ui, set }) {
       const box = { x: b.x, y: b.y - 0.3, w: 0.7, h: 0.7 };
       if (!dead) for (const e of S.enemies) if (e.alive && !b.hit.has(e) && overlap(box, e)) { b.hit.add(e); killEnemy(e, "bark"); dead = true; break; }
       if (!dead && S.boss && !S.bossDone && S.intro <= 0 && overlap(box, S.boss)) { hitBoss(1); dead = true; }
+      // 汪汪波能戳破泡泡（不会被挡下）
+      for (const s of S.shots) if (s.kind === "bubble" && s.life > 0 && Math.abs(s.x - b.x) < 0.8 && Math.abs(s.y - b.y) < 0.8) { s.life = 0; fx.burst(s.x, s.y, C_BUB, 8, 2.5, 0.12, 0.4, -2); Audio.play("pop"); }
       if (dead) { scene.remove(b.mesh); b.mesh.material.dispose(); S.barks.splice(k, 1); }
     }
   }
@@ -406,7 +420,7 @@ export function createGame({ scene, camera, fx, ui, set }) {
     S.intro = 1.8;
     ui.boss(S.boss); ui.cutin(S.boss.def);
     Audio.music(Audio.TRACK.boss);
-    Audio.play(S.boss.key === "goose" ? "honk" : S.boss.key === "cat" ? "meow" : "caw");
+    Audio.play(CRY[S.boss.key]);
   }
   function hitBoss(dmg) {
     const b = S.boss;
@@ -438,15 +452,16 @@ export function createGame({ scene, camera, fx, ui, set }) {
     S.trophy = { x: g.x, y: g.y, mesh: m, w: 1.4, h: 2 };
   }
   // 敌方子弹：r 半径；g 重力；kind wave 是贴地冲击波
-  function shot(x, y, vx, vy, { r = 0.32, g = 0, color = 0xff6a8a, kind = "ball", life = 5 } = {}) {
+  function shot(x, y, vx, vy, { r = 0.32, g = 0, color = 0xff6a8a, kind = "ball", life = 5, home = 1 } = {}) {
     let mesh;
-    if (kind === "wave") { mesh = new THREE.Mesh(G.torus, toon(0xffffff, { basic: true, transparent: true, opacity: 0.85 }).clone()); mesh.scale.set(0.9, 0.9, 0.6); mesh.rotation.y = Math.PI / 2; addOutline(mesh, 0.7); }
+    if (kind === "bubble") { mesh = new THREE.Mesh(G.sph, toon(0xbff0ff, { transparent: true, opacity: 0.65 })); mesh.scale.setScalar(r * 2); addOutline(mesh, 0.8); const hl = new THREE.Mesh(G.sph, toon(0xffffff, { basic: true })); hl.scale.setScalar(0.25); hl.position.set(-0.18, 0.2, 0.35); mesh.add(hl); }
+    else if (kind === "wave") { mesh = new THREE.Mesh(G.torus, toon(0xffffff, { basic: true, transparent: true, opacity: 0.85 }).clone()); mesh.scale.set(0.9, 0.9, 0.6); mesh.rotation.y = Math.PI / 2; addOutline(mesh, 0.7); }
     else if (kind === "fish") { mesh = makeEnemy("fish", 0.8); }
     else if (kind === "feather") { mesh = new THREE.Mesh(G.cone, toon(0x3a3550)); mesh.scale.set(0.2, 0.7, 0.12); addOutline(mesh, 0.7); }
     else { mesh = new THREE.Mesh(G.sph, toon(color, { basic: true })); mesh.scale.setScalar(r * 2); addOutline(mesh, 1); }
     mesh.position.set(x, y, 0.2);
     scene.add(mesh);
-    S.shots.push({ x, y, vx, vy, r, g, kind, life, mesh });
+    S.shots.push({ x, y, vx, vy, r, g, kind, life, mesh, home });
   }
   function warnMark(x, y, dur) {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 24), new THREE.MeshBasicMaterial({ color: 0xff3a5a, transparent: true, opacity: 0.8, depthWrite: false }));
@@ -459,6 +474,11 @@ export function createGame({ scene, camera, fx, ui, set }) {
       const s = S.shots[k];
       s.life -= dt;
       if (s.kind !== "mark") {
+        if (s.kind === "bubble") { // 泡泡：慢慢拐向雪球，上下晃
+          if (s.home) { const dx = p.x - s.x, dy = p.y + 0.5 - s.y, l = Math.hypot(dx, dy) || 1; s.vx += (dx / l) * 2.2 * dt; s.vy += (dy / l) * 2.2 * dt; const sp = Math.hypot(s.vx, s.vy); if (sp > 3.6) { s.vx *= 3.6 / sp; s.vy *= 3.6 / sp; } }
+          s.vy += Math.sin(S.t * 5 + s.x) * 0.6 * dt;
+          if (s.life < 0.3) s.mesh.scale.setScalar(s.r * 2 * (1 + (0.3 - s.life) * 2));
+        }
         s.vy -= s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt;
         s.mesh.position.set(s.x, s.y, 0.2);
         if (s.kind === "fish" || s.kind === "feather") s.mesh.rotation.z = Math.atan2(s.vy, s.vx) - (s.kind === "feather" ? Math.PI / 2 : 0);
@@ -475,7 +495,8 @@ export function createGame({ scene, camera, fx, ui, set }) {
   }
   function nextMove(b) {
     const ph2 = b.phase > 1;
-    const list = b.key === "goose" ? ["charge", "honk", "leap"] : b.key === "cat" ? ["throw", "flop", ph2 ? "rain" : "throw"] : ["feather", "dive", ph2 ? "summon" : "gust"];
+    const list = b.key === "goose" ? ["charge", "honk", "leap"] : b.key === "cat" ? ["throw", "flop", ph2 ? "rain" : "throw"]
+      : b.key === "shrimp" ? ["charge", "bubble", "leap", ph2 ? "whirl" : "bubble"] : ["feather", "dive", ph2 ? "summon" : "gust"];
     let m; do m = list[(Math.random() * list.length) | 0]; while (m === b.last && Math.random() < 0.7);
     b.last = m; b.state = m; b.t = 0; b.step = 0;
   }
@@ -531,7 +552,7 @@ export function createGame({ scene, camera, fx, ui, set }) {
         if (b.t > 1.6 / sp) nextMove(b);
         break; }
       case "charge":
-        if (b.step === 0) { b.vx = 0; b.wind = 1; if (b.t > 0.75 / Math.sqrt(sp)) { b.step = 1; Audio.play("honk"); } else if (b.t < dt * 1.5) { fx.text(b.x, b.y + b.h + 0.5, "！", "warn"); Audio.play("warn"); } }
+        if (b.step === 0) { b.vx = 0; b.wind = 1; if (b.t > 0.75 / Math.sqrt(sp)) { b.step = 1; Audio.play(CRY[b.key]); } else if (b.t < dt * 1.5) { fx.text(b.x, b.y + b.h + 0.5, "！", "warn"); Audio.play("warn"); } }
         else { b.vx = b.face * 11 * sp; if (Math.random() < 0.5) fx.burst(b.x - b.face, floor + 0.2, C_DUST, 1, 2, 0.2, 0.4, 2); }
         break;
       case "honk":
@@ -561,6 +582,24 @@ export function createGame({ scene, camera, fx, ui, set }) {
         b.vx = 0; b.wind = 1;
         if (b.step < 6 && b.t > 0.3 + b.step * 0.35) { b.step++; const x = clamp(p.x + rnd(-3, 3), a.x0 + 1, a.x1); warnMark(x, floor, 0.75); setTimeout(() => S && S.boss && !S.bossDone && shot(x, floor + 11, 0, -4, { kind: "fish", g: 14, r: 0.4 }), 200); }
         if (b.t > 2.6) { b.state = "idle"; b.t = 0; }
+        break;
+      case "bubble": { // 大虾王：吐出会慢慢追人的泡泡（汪汪波能戳破）
+        b.vx = 0; b.wind = 0.8;
+        const n = b.phase > 1 ? 6 : 4;
+        if (b.step < n && b.t > 0.4 + b.step * 0.28) {
+          b.step++; Audio.play("bubble");
+          const an = Math.atan2(p.y + 0.5 - (b.y + 1.2), p.x - b.x) + rnd(-0.5, 0.5);
+          shot(b.x + b.face * 1.2, b.y + 1.2, Math.cos(an) * 3.2 * sp, Math.sin(an) * 3.2 * sp, { kind: "bubble", r: 0.42, life: 5 });
+        }
+        if (b.t > 0.6 + n * 0.28) { b.state = "idle"; b.t = 0; }
+        break; }
+      case "whirl": // 狂暴后：原地转圈，泡泡向四周散开
+        b.vx = 0; b.wind = 1; b.model.rotation.y += 0.5;
+        if (b.step < 2 && b.t > 0.5 + b.step * 0.7) {
+          b.step++; Audio.play("snap"); fx.ring(b.x, b.y + 1, 0xbff0ff, 0.5, 3.5, 0.4);
+          for (let i = 0; i < 10; i++) { const an = (i / 10) * Math.PI * 2 + b.step * 0.3; shot(b.x, b.y + 1.1, Math.cos(an) * 3.6 * sp, Math.sin(an) * 3.6 * sp, { kind: "bubble", r: 0.38, life: 3.2, home: 0 }); }
+        }
+        if (b.t > 2.0) { b.state = "idle"; b.t = 0; }
         break;
     }
   }
@@ -652,6 +691,8 @@ export function createGame({ scene, camera, fx, ui, set }) {
     }
     if (S.ended) { S.endT -= rdt; S.p.vx = 0; if (S.endT <= 0) return finish(); }
     updateLevel(lv, S.t, dt);
+    // 海底：周围不停冒小气泡
+    if (PH.water && Math.random() < dt * 10) fx.burst(camT.x + rnd(-14, 14), camT.y - rnd(4, 7), C_BUB, 1, 0.3, 0.1 + Math.random() * 0.08, 3.5, -1.2, rnd(-3, 1));
     fx.update(dt, camera);
     updateCamera(rdt, false);
     ui.frame(S);

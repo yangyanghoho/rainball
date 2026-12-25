@@ -403,6 +403,70 @@ B.crow = (r) => {
   return p;
 };
 
+/* ---------- 海底小怪 ---------- */
+B.hermit = (r) => {
+  const body = grp(r, [0, 0.3, 0]);
+  const shell = grp(body, [0, 0.22, -0.08]);
+  P(shell, "sph", 0xffb0c8, [0, 0, 0], [0.8, 0.7, 0.8], null, { line: 1.1 });
+  P(shell, "torus", 0xff7aa8, [0, 0.1, 0], [0.5, 0.5, 0.6], [Math.PI / 2, 0, 0.3], { line: 0 });
+  P(shell, "cone", 0xffd0e0, [0, 0.42, -0.05], [0.3, 0.36, 0.3], [-0.4, 0, 0], { line: 0.9 });
+  P(body, "sph", 0xff7a4a, [0, -0.05, 0.22], [0.5, 0.36, 0.36], null, { line: 1 });
+  const head = grp(body, [0, 0.02, 0.36]);
+  for (const s of [1, -1]) { P(head, "cyl", 0xff7a4a, [s * 0.1, 0.12, 0], [0.04, 0.2, 0.04], null, { line: 0 }); animeEye(head, [s * 0.1, 0.24, 0.02], 0.08, 0x2a2a6a, 1, s); }
+  const claws = [];
+  for (const s of [1, -1]) { const pv = grp(body, [s * 0.28, -0.05, 0.32]); P(pv, "sph", 0xff8a5a, [s * 0.05, 0, 0.1], [0.22, 0.18, 0.2], null, { line: 0.9 }); claws.push(pv); }
+  return { body, head, claws, legs: legsPair(r, 0xe8603a, 0.16, 0.2, 0.12) };
+};
+B.jelly = (r) => {
+  const body = grp(r, [0, 0.55, 0]);
+  P(body, "sph", 0xff9ad8, [0, 0.1, 0], [0.8, 0.6, 0.8], null, { line: 1.1, transparent: true, opacity: 0.88 });
+  P(body, "sph", 0xffd0f0, [0, 0.2, 0], [0.5, 0.36, 0.5], null, { line: 0, transparent: true, opacity: 0.7 });
+  const head = grp(body, [0, 0.08, 0.3]);
+  animeEye(head, [0.12, 0.02, 0.06], 0.08, 0x6a2a8a, 0, 1); animeEye(head, [-0.12, 0.02, 0.06], 0.08, 0x6a2a8a, 0, -1);
+  blush(head, [0.22, -0.06, 0.04], 0.07); blush(head, [-0.22, -0.06, 0.04], 0.07);
+  const tents = [];
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, pv = grp(body, [Math.cos(a) * 0.24, -0.16, Math.sin(a) * 0.24]); P(pv, "cap", 0xffb6e6, [0, -0.25, 0], [0.05, 0.22, 0.05], null, { line: 0.6 }); tents.push(pv); }
+  return { body, head, tents, fly: true };
+};
+B.puffer = (r) => { const p = spiky(r, 0xffd23a, 0xd9a020); p.body.position.y = 0.5; for (const s of [1, -1]) P(p.body, "cone", 0xffb03a, [s * 0.4, 0, -0.1], [0.18, 0.26, 0.06], [0, 0, -s * 1.3], { line: 0.7 }); p.fly = true; return p; };
+B.clam = (r) => {
+  const body = grp(r, [0, 0.12, 0]);
+  P(body, "sph", 0x9a8ad8, [0, 0, 0], [0.9, 0.3, 0.8], null, { line: 1.1 });
+  const lid = grp(body, [0, 0.04, -0.3]);
+  P(lid, "sph", 0xb8a8f0, [0, 0.08, 0.3], [0.92, 0.36, 0.82], null, { line: 1.1 });
+  for (let i = -2; i <= 2; i++) P(lid, "box", 0x8a7ac8, [i * 0.14, 0.22, 0.32], [0.04, 0.04, 0.6], [0, i * 0.25, 0], { line: 0 });
+  P(body, "sph", 0xffffff, [0, 0.1, 0.12], [0.2], null, { line: 0.6, emissive: 0x404040 });
+  const head = grp(lid, [0, 0.16, 0.62]);
+  animeEye(head, [0.13, 0, 0], 0.08, 0x3a2a6a, 1, 1); animeEye(head, [-0.13, 0, 0], 0.08, 0x3a2a6a, 1, -1);
+  return { body, head, lid };
+};
+/* ---------- 海底 Boss：大虾王 ---------- */
+B.shrimp = (r) => {
+  const C = 0xff6a4a, L = 0xffb08a;
+  const body = grp(r, [0, 1.0, 0]);
+  // 弯弯的分节身体（从头到尾越来越细）
+  const segs = [];
+  for (let i = 0; i < 6; i++) {
+    const k = i / 5, z = 0.7 - i * 0.42, y = 0.1 + Math.sin(k * Math.PI * 0.9) * 0.5 - k * 0.5, s = 1.25 - k * 0.6;
+    segs.push(P(body, "sph", i % 2 ? L : C, [0, y, z], [s * 1.1, s * 0.9, s * 0.62], [0.2 * k, 0, 0], { line: i ? 1.1 : 1.4 }));
+  }
+  const tail = grp(body, [0, -0.35, -1.75]);
+  for (const s of [-1, 0, 1]) P(tail, "cone", C, [s * 0.28, 0, -0.2], [0.34, 0.6, 0.12], [-Math.PI / 2 - 0.3, s * 0.5, 0], { line: 1 });
+  const head = grp(body, [0, 0.35, 1.1]);
+  P(head, "sph", C, [0, 0, 0], [1.1, 0.9, 1.0], null, { line: 1.4 });
+  P(head, "cone", L, [0, 0.36, 0.42], [0.18, 0.6, 0.18], [Math.PI / 2.6, 0, 0], { line: 1 }); // 额剑
+  for (const s of [1, -1]) { P(head, "cyl", C, [s * 0.26, 0.42, 0.16], [0.08, 0.36, 0.08], [0, 0, -s * 0.3], { line: 0.8 }); animeEye(head, [s * 0.32, 0.62, 0.24], 0.16, 0x2a6aff, 1.2, s); }
+  crown(head, [0, 0.62, -0.18], 0.3);
+  const ants = [];
+  for (const s of [1, -1]) { const pv = grp(head, [s * 0.18, 0.2, 0.42]); P(pv, "cyl", L, [0, 0, 0.9], [0.04, 1.8, 0.04], [Math.PI / 2 - 0.4, 0, 0], { line: 0.5 }); ants.push(pv); }
+  // 螳螂虾一样的大拳头
+  const claws = [];
+  for (const s of [1, -1]) { const pv = grp(body, [s * 0.62, 0.05, 1.1]); P(pv, "cap", C, [0, -0.1, 0.18], [0.16, 0.22, 0.16], [0.8, 0, 0], { line: 1 }); P(pv, "sph", 0xffd23a, [0, -0.32, 0.46], [0.46, 0.42, 0.46], null, { line: 1.2 }); claws.push(pv); }
+  const legs = [];
+  for (let i = 0; i < 3; i++) for (const s of [1, -1]) { const pv = grp(r, [s * 0.45, 0.5, 0.5 - i * 0.4]); P(pv, "cap", L, [s * 0.05, -0.2, 0], [0.07, 0.2, 0.07], [0, 0, s * 0.3], { line: 0.6 }); legs.push(pv); }
+  return { body, head, claws, tail, ants, legs, segs };
+};
+
 export function makeEnemy(model, scale = 1) {
   const root = new THREE.Group();
   const inner = grp(root);
@@ -421,8 +485,13 @@ export function animEnemy(e, t, move, wind, ph) {
   if (p.tail) p.tail.rotation.z = Math.sin(t * 5 + ph) * 0.3;
   if (p.neck) p.neck.rotation.x = Math.sin(t * 3) * 0.1 + wind * 0.6;
   if (p.bolts) p.bolts.forEach((b, i) => (b.visible = Math.sin(t * 9 + i * 2) > -0.2));
+  if (p.tents) p.tents.forEach((s, i) => (s.rotation.x = Math.sin(t * 4 + i) * 0.4, s.rotation.z = Math.cos(t * 3.4 + i) * 0.3));
+  if (p.lid) p.lid.rotation.x = -0.15 - wind * 0.7 - Math.max(0, Math.sin(t * 2 + ph)) * 0.25;
+  if (p.ants) p.ants.forEach((a, i) => (a.rotation.y = Math.sin(t * 2 + i * 2) * 0.3, a.rotation.x = Math.cos(t * 1.6 + i) * 0.15));
+  if (p.claws && p.segs) p.claws.forEach((c) => (c.rotation.x = -wind * 1.8));
   const y0 = (p.body.userData.y0 ??= p.body.position.y);
   p.body.position.y = y0 + (p.fly ? Math.sin(t * 4 + ph) * 0.08 : Math.abs(Math.sin(f)) * 0.06 * move);
+  if (p.tents && p.fly) { const pulse = Math.sin(t * 3 + ph); p.body.scale.set(1 + pulse * 0.08, 1 - pulse * 0.1, 1 + pulse * 0.08); }
   const s = p.inner.userData.s ??= p.inner.scale.x;
   const sq = 1 - wind * 0.12;
   p.inner.scale.set(s / Math.sqrt(sq), s * sq, s / Math.sqrt(sq));

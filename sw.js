@@ -1,5 +1,5 @@
 // 离线缓存：更新任何文件后把 VERSION 改大，已安装的应用才会拿到新版
-const VERSION = "xueqiu-v1.0.2";
+const VERSION = "xueqiu-v1.1.0";
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest", "./css/style.css",
   "./js/main.js", "./js/game.js", "./js/world.js", "./js/models.js", "./js/fx.js", "./js/input.js", "./js/audio.js", "./js/data.js", "./js/store.js",

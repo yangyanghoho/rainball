@@ -86,6 +86,8 @@ const SFX = {
   honk: () => { tone({ type: "sawtooth", f0: 340, f1: 290, dur: 0.38, peak: 0.24, filt: "bandpass", q: 700 }); tone({ type: "square", f0: 345, f1: 295, dur: 0.38, peak: 0.07, filt: "lowpass", q: 1500 }); },
   meow: () => { tone({ type: "sawtooth", f0: 500, f1: 900, dur: 0.18, peak: 0.16, filt: "bandpass", q: 1400 }); tone({ type: "sawtooth", f0: 900, f1: 420, dur: 0.3, peak: 0.16, t: 0.16, filt: "bandpass", q: 1300 }); },
   caw: () => { tone({ type: "sawtooth", f0: 700, f1: 420, dur: 0.16, peak: 0.2, filt: "bandpass", q: 1000 }); tone({ type: "sawtooth", f0: 680, f1: 400, dur: 0.16, peak: 0.18, t: 0.2, filt: "bandpass", q: 1000 }); },
+  snap: () => { noise({ dur: 0.06, peak: 0.4, type: "highpass", f0: 2500 }); tone({ type: "square", f0: 1800, f1: 400, dur: 0.06, peak: 0.12 }); tone({ type: "sine", f0: 160, f1: 60, dur: 0.2, peak: 0.25, t: 0.02 }); },
+  bubble: () => { const f = 500 + Math.random() * 400; tone({ type: "sine", f0: f, f1: f * 2.4, dur: 0.09, peak: 0.12 }); tone({ type: "sine", f0: f * 1.5, f1: f * 3, dur: 0.06, peak: 0.06, t: 0.05 }); },
   dash: () => noise({ dur: 0.3, peak: 0.2, type: "bandpass", f0: 400, f1: 2400, q: 1.4 }),
   win: () => { arp([523, 659, 784, 1047, 784, 1047, 1319], "square", 0.11, 0.22, 0.1); tone({ type: "triangle", f0: 262, dur: 1.2, peak: 0.14, t: 0.1 }); },
   lose: () => arp([523, 466, 392, 330, 262], "triangle", 0.14, 0.28, 0.13),
@@ -110,6 +112,7 @@ const TRACKS = [
   { root: 65, bpm: 138, scale: MAJ, prog: [0, 3, 4, 0], lead: "7.5.4.5.7-9.7.5-4.2.4.5.4.2.0---", wave: "triangle" },       // 2 码头（马林巴感）
   { root: 64, bpm: 160, scale: MAJ, prog: [3, 4, 2, 5], lead: "9-7-5-4-5-7-9-b-a-9-7-5-4---2-4-", wave: "square" },         // 3 云端
   { root: 57, bpm: 170, scale: MIN, prog: [0, 5, 3, 4], lead: "0.0.3.4.5.4.3.0-7.7.5.4.3---4-5-", wave: "sawtooth" },       // 4 Boss
+  { root: 62, bpm: 112, scale: [0, 2, 3, 5, 7, 9, 10], prog: [0, 3, 6, 4], lead: "4---5-7---9-7-5-4---2-4-5---4---", wave: "triangle" }, // 5 海底（多利亚调式，慢一点、梦幻一点）
 ];
 const CH = [0, 2, 4];
 let musTimer = 0, cur = null, step = 0, nextT = 0;

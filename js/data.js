@@ -236,6 +236,63 @@ const L3 = join(chunk(`
 #####################################
 #####################################`));
 
+/* ---------- 第 4 关：海底世界（水下，可以连续划水往上游） ---------- */
+const L4 = join(chunk(`
+           o o o
+         =======
+   P
+##########################
+##########################`), chunk(`
+        o    o    o
+       f    f    f
+
+   e
+#####              ###########
+#####              ###########`), chunk(`
+              *
+          #########
+          #
+     o o  #   s       o o
+   ====   #  ===   ====
+######^^^^#^^^^^^^^^^^#######
+#############################`), chunk(`
+       ?B?B?
+
+
+  C     j       e      j
+################################
+################################`), chunk(`
+                 *
+                ===
+
+           f
+
+      f
+
+                     f
+   e        o  o  o
+########          ##############
+########          ##############`), chunk(`
+          o    o    o
+
+        M     s     M
+
+#####                    ######
+#####                    ######`), chunk(`
+                      *
+                   #######
+                   #
+                   #  h
+   C       e       #
+##########################^^^^####
+##################################`), chunk(`
+      ====              ====
+
+
+ K                              G
+#####################################
+#####################################`));
+
 /* ============ 关卡 ============ */
 // sky：天空渐变 [顶, 中, 地平线]；dark 是夜晚配色；enemies：图例字母对应的敌人
 export const LEVELS = [
@@ -251,11 +308,17 @@ export const LEVELS = [
     desc: "踩着云朵往上跳，小心会掉的云和雷云。乌鸦王在王座上等你。",
     enemies: { e: "sheep", f: "crowling", s: "thunder", j: "cloudfrog" },
     sky: ["#9b8cff", "#ffc2e6", "#fff0f6"], dark: ["#120a2e", "#4a2a7a", "#ff7ab8"], fog: "#ffe6f4", fogN: "#3a2460" },
+  { id: "deep", name: "海底世界", tag: "海底", map: L4, boss: "shrimp", music: 5,
+    desc: "在水里雪球可以连续划水往上游（最多 4 下），下沉也变慢了。小心水母和河豚，深海尽头是大虾王。",
+    enemies: { e: "hermit", f: "jelly", s: "puffer", j: "clam" },
+    // 水下物理：重力、起跳 / 划水速度、最多几下、最大下沉速度、跑速，都是相对陆地的倍率
+    phys: { g: 0.55, jump: 0.74, jumps: 4, fall: 0.42, run: 0.85 },
+    sky: ["#0a3a7a", "#1a7ac8", "#5ad0f0"], dark: ["#020a24", "#06306a", "#1a7aa8"], fog: "#2a8ac0", fogN: "#06204a", fogNear: 18, fogFar: 85 },
 ];
 export const levelById = (id) => LEVELS.find((l) => l.id === id) || LEVELS[0];
 
 /* ============ 敌人 ============ */
-// ai：walk 来回走 / fly 上下飘 / spike 慢慢走且不能踩 / hop 原地跳（frog）或从水里跃出（fish）
+// ai：walk 来回走 / fly 左右飞 / float 原地上下漂 / spike 慢慢走且不能踩 / hop 原地跳 / leap 从水里跃出；spiky：不能踩
 export const ENEMIES = {
   squirrel:  { ai: "walk", spd: 1.6, w: 0.8, h: 0.8 },
   sparrow:   { ai: "fly", spd: 1.4, w: 0.8, h: 0.6 },
@@ -269,6 +332,10 @@ export const ENEMIES = {
   crowling:  { ai: "fly", spd: 2.0, w: 0.9, h: 0.6 },
   thunder:   { ai: "spike", spd: 0.9, w: 1.0, h: 0.8 },
   cloudfrog: { ai: "hop", spd: 2.6, w: 0.8, h: 0.7 },
+  hermit:    { ai: "walk", spd: 1.2, w: 0.9, h: 0.8 },
+  jelly:     { ai: "float", spd: 0, w: 0.8, h: 0.8 },
+  puffer:    { ai: "float", spd: 0, w: 0.9, h: 0.9, spiky: true },
+  clam:      { ai: "hop", spd: 2.0, w: 0.9, h: 0.6 },
 };
 
 /* ============ Boss ============ */
@@ -276,4 +343,5 @@ export const BOSSES = {
   goose: { name: "大鹅", title: "草原一霸", hp: 24, w: 2.2, h: 2.6, color: "#ffffff" },
   cat:   { name: "胖橘船长", title: "码头老大", hp: 30, w: 2.6, h: 2.4, color: "#ff9a3c" },
   crow:  { name: "乌鸦王", title: "云端之主", hp: 32, w: 2.4, h: 2.0, color: "#3a3550" },
+  shrimp: { name: "大虾王", title: "深海霸主", hp: 34, w: 2.8, h: 2.2, color: "#ff6a4a" },
 };

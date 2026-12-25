@@ -71,12 +71,13 @@ const THEME = {
   land: { body: 0xc98a52, body2: 0xb37442, cap: 0x7ad85a, plank: 0xe8b070, spike: 0xe6e8f4 },
   sea:  { body: 0xb87a46, body2: 0x9a6236, cap: 0xe8b878, plank: 0xe8b878, spike: 0xdfe6f4 },
   sky:  { body: 0xf6f2ff, body2: 0xe8e0ff, cap: 0xffffff, plank: 0xffffff, spike: 0xfff0a0 },
+  deep: { body: 0xd9b878, body2: 0xc9a868, cap: 0xf6e0a8, plank: 0xff8aa8, spike: 0x9a6ad8 },
 };
 
 export function buildLevel(level) {
   const rows = level.map, W = rows[0].length, H = MAP_H;
   const grid = new Uint8Array(W * H);
-  const theme = level.id === "land" ? "land" : level.id === "sea" ? "sea" : "sky";
+  const theme = { land: "land", sea: "sea", sky: "sky", deep: "deep" }[level.id] || "land";
   const C = THEME[theme];
   const rnd = rngOf(level.id.length * 7919 + W);
   const out = { W, H, grid, theme, start: { x: 2, y: 2 }, pickups: [], bricks: new Map(), springs: [], movers: [], checkpoints: [], spawns: [], arena: null, goal: null, group: new THREE.Group() };
@@ -134,6 +135,13 @@ export function buildLevel(level) {
         B.add(rb(w + 0.16, 0.34, D + 0.16, 0.14), C.cap, i + w / 2, j + 0.9, 0, 1, 1, 1, 1);
         if (theme === "land") for (let x = i + 0.3; x < i1 + 1; x += 0.7 + rnd() * 0.6) B.add("cone", 0x5ec24a, x, j + 1.12, D / 2 + 0.02 - rnd() * 0.3, 0.16, 0.3, 0.16, 0); // 小草
         if (theme === "sea") for (let x = i + 1; x < i1 + 1; x += 1) B.add(rb(0.05, 0.36, D + 0.18, 0.02), 0xb07a46, x, j + 0.9, 0, 1, 1, 1, 0); // 木板缝
+        // 海底：沙地上的小珊瑚、海草、贝壳
+        if (theme === "deep") for (let x = i + 0.4; x < i1 + 1; x += 0.9 + rnd() * 1.2) {
+          const r = rnd();
+          if (r < 0.35) B.add("sph", [0xff7aa8, 0xffb03a, 0xb08aff][(rnd() * 3) | 0], x, j + 1.12, D / 2 - 0.2 - rnd() * 0.5, 0.26, 0.26, 0.26, 0.6);
+          else if (r < 0.6) B.add("cone", 0x5ac88a, x, j + 1.25, D / 2 - 0.3 - rnd() * 0.8, 0.14, 0.5, 0.14, 0.6);
+          else if (r < 0.75) B.add("sph", 0xfff6e6, x, j + 1.05, D / 2 - 0.1, 0.3, 0.1, 0.24, 0.6);
+        }
       }
       i = i1 + 1;
     }
@@ -183,7 +191,7 @@ export function buildLevel(level) {
       const col = m.kind === "f" ? 0xffe0f0 : 0xffffff;
       for (let x = -m.w / 2 + 0.35; x <= m.w / 2 - 0.3; x += 0.55) { const s = new THREE.Mesh(G.sph, toon(col)); s.scale.set(0.8, 0.5, 1.4); s.position.set(x, -0.2, 0); addOutline(s, 1); mesh.add(s); }
     } else {
-      mesh = new THREE.Mesh(rb(m.w, 0.4, 1.8, 0.14), toon(theme === "sea" ? 0xd8a060 : 0x8ad0ff));
+      mesh = new THREE.Mesh(rb(m.w, 0.4, 1.8, 0.14), toon(theme === "sea" ? 0xd8a060 : theme === "deep" ? 0xff8aa8 : 0x8ad0ff));
       addOutline(mesh, 1);
       mesh.position.y = 0;
       const inner = new THREE.Group(); inner.add(mesh); mesh.position.y = -0.2; mesh = inner;
@@ -221,6 +229,39 @@ function buildBackdrop(out, level, rnd) {
     }
     for (let i = 0; i < 26; i++) { const x = -40 + i * (W + 80) / 26 + rnd() * 6, s = 14 + rnd() * 16; Far.add("sph", i % 2 ? 0x8fdc7a : 0x7acf6a, x, -s * 0.25, -45 - rnd() * 20, s * 1.6, s, s, 0); }
     for (let i = 0; i < 10; i++) { const x = -40 + i * (W + 80) / 10, s = 22 + rnd() * 18; Far.add("cone", 0x9ab8e8, x, s * 0.4, -95, s * 1.4, s * 1.2, s, 0); Far.add("cone", 0xffffff, x, s * 0.82, -94, s * 0.5, s * 0.38, s * 0.36, 0); }
+  } else if (theme === "deep") {
+    // 海面在头顶：从下往上看的一层亮光
+    const surf = new THREE.Mesh(new THREE.PlaneGeometry(W + 200, 160), new THREE.MeshBasicMaterial({ color: 0x9af0ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+    surf.rotation.x = Math.PI / 2; surf.position.set(W / 2, 17, -40); g.add(surf);
+    // 斜着照下来的光柱
+    for (let x = -10; x < W + 20; x += 9 + rnd() * 8) {
+      const ray = new THREE.Mesh(new THREE.PlaneGeometry(2 + rnd() * 3, 40), new THREE.MeshBasicMaterial({ color: 0xcffaff, transparent: true, opacity: 0.08 + rnd() * 0.06, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      ray.position.set(x, 4, -6 - rnd() * 14); ray.rotation.z = 0.35; g.add(ray);
+    }
+    // 中景：海带（会摆）、珊瑚、礁石、海葵
+    for (let x = -10; x < W + 20; x += 2 + rnd() * 3) {
+      const z = -3 - rnd() * 6, y = groundTop(Math.max(0, Math.min(W - 1, x))) ?? 0, s = 0.8 + rnd() * 0.7, r = rnd();
+      if (r < 0.3) {
+        const kelp = new THREE.Group(); kelp.position.set(x, y, z);
+        const n = 4 + ((rnd() * 4) | 0);
+        for (let k = 0; k < n; k++) { const m = new THREE.Mesh(G.cap, toon(k % 2 ? 0x3ab87a : 0x4ad08a)); m.scale.set(0.22 * s, 0.4 * s, 0.1); m.position.set(Math.sin(k) * 0.1, (k + 0.5) * 0.8 * s, 0); m.rotation.z = Math.sin(k * 1.7) * 0.3; addOutline(m, 0.6); kelp.add(m); }
+        g.add(kelp); out.animated.push({ obj: kelp, sway: 0.12, f: 1 + rnd(), ph: rnd() * 6 });
+      } else if (r < 0.6) {
+        const col = [0xff7aa8, 0xffa84a, 0xb08aff, 0xff6a6a][(rnd() * 4) | 0];
+        for (let k = 0; k < 4; k++) B.add("cap", col, x + (k - 1.5) * 0.35 * s, y + 0.6 * s + (k % 2) * 0.3, z, 0.18 * s, (0.4 + (k % 3) * 0.2) * s, 0.18 * s, 1, 0, (k - 1.5) * 0.35);
+      } else if (r < 0.8) B.add("sph", 0x6a7aa8, x, y + 0.3, z, 1.6 * s, 1.0 * s, 1.3 * s, 1);
+      else { B.add("sph", 0xff9ad8, x, y + 0.2, z, 0.6 * s, 0.4 * s, 0.6 * s, 0.8); B.add("cone", 0xffe0f0, x, y + 0.55, z, 0.2, 0.4, 0.2, 0.6); }
+    }
+    // 远景：沉船、礁石山
+    for (let x = 40; x < W; x += 90) { Far.add(rb(18, 5, 6, 1.2), 0x6a5a7a, x, -1, -45, 1, 1, 1, 0, 0, -0.12); Far.add("cyl", 0x5a4a6a, x - 2, 6, -45, 0.6, 12, 0.6, 0, 0, 0.3); Far.add(rb(8, 3, 5, 0.8), 0x7a6a8a, x + 5, 3.5, -45, 1, 1, 1, 0, 0, -0.12); }
+    for (let i = 0; i < 16; i++) { const x = -40 + i * (W + 80) / 16 + rnd() * 10, s = 10 + rnd() * 12; Far.add("sph", i % 2 ? 0x2a6a9a : 0x3a7aaa, x, -s * 0.3, -70 - rnd() * 20, s * 1.6, s, s, 0); }
+    // 鱼群：来回游
+    for (let k = 0; k < 6; k++) {
+      const school = new THREE.Group(), col = [0xffd23a, 0xff8a5a, 0x8ae8ff][k % 3];
+      for (let n = 0; n < 7; n++) { const f = new THREE.Mesh(G.sph, toon(col)); f.scale.set(0.5, 0.24, 0.16); f.position.set((n % 4) * 0.7 + rnd() * 0.3, Math.floor(n / 4) * 0.5 + rnd() * 0.3, rnd()); addOutline(f, 0.5); school.add(f); }
+      school.position.set(rnd() * W, 5 + rnd() * 7, -5 - rnd() * 8);
+      g.add(school); out.animated.push({ obj: school, swim: 0.8 + rnd() * 0.8, x0: school.position.x, ph: rnd() * 6 });
+    }
   } else if (theme === "sea") {
     // 水面
     const wGeo = new THREE.PlaneGeometry(W + 200, 140, 120, 40); wGeo.rotateX(-Math.PI / 2);
@@ -276,7 +317,11 @@ function buildBackdrop(out, level, rnd) {
 
 export function updateLevel(lv, t, dt) {
   if (lv.water) lv.water.u.value = t;
-  for (const a of lv.animated) a.obj.rotation.z += a.spin * dt;
+  for (const a of lv.animated) {
+    if (a.spin) a.obj.rotation.z += a.spin * dt;
+    else if (a.sway) a.obj.rotation.z = Math.sin(t * a.f + a.ph) * a.sway;
+    else if (a.swim) { const k = t * 0.15 * a.swim + a.ph; a.obj.position.x = a.x0 + Math.sin(k) * 25; a.obj.rotation.y = Math.cos(k) > 0 ? 0 : Math.PI; }
+  }
   for (const c of lv.clouds.children) { c.position.x += c.userData.drift * dt; if (c.position.x > lv.W + 40) c.position.x = -30; }
 }
 export function disposeLevel(lv) {
